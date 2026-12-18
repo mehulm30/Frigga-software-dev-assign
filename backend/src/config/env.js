@@ -27,8 +27,8 @@ export const config = {
   },
   /**
    * Frontend URL(s) allowed by CORS. Comma-separated, so one backend can serve
-   * both local development and the deployed site:
-   *   CLIENT_ORIGIN=http://localhost:5173,https://applytrack.netlify.app
+   * both local development and a hosted frontend:
+   *   CLIENT_ORIGIN=http://localhost:5173,https://applytrack.example.com
    */
   get clientOrigins() {
     return (process.env.CLIENT_ORIGIN || 'http://localhost:5173')

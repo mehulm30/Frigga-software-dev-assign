@@ -87,7 +87,7 @@ export async function createApplication(userId, data) {
 
   // Created as already submitted without a date: record today.
   if (isSubmitted(doc.status) && !doc.appliedDate) {
-    doc.appliedDate = new Date();
+    doc.appliedDate = startOfUtcDay();
   }
 
   return Application.create(doc);
@@ -100,7 +100,7 @@ export async function updateApplication(userId, id, changes) {
 
   // Moving out of "wishlist" without a date: record today as the applied date.
   if (isSubmitted(application.status) && !application.appliedDate) {
-    application.appliedDate = new Date();
+    application.appliedDate = startOfUtcDay();
   }
 
   return application.save();

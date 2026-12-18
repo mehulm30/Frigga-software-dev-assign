@@ -20,7 +20,6 @@
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
-- [Deployment](#deployment)
 - [Testing](#testing)
 - [API reference](#api-reference)
 - [AI development experience: Code0](#ai-development-experience-code0)
@@ -120,7 +119,7 @@ Express 5 sends rejected promises from async handlers to the error middleware au
 
 **Example: `PATCH /api/applications/:id`**
 
-`application.routes.js` → `requireAuth` (JWT → `req.user`) → `validateBody(updateApplicationSchema)` → `application.controller.update` → `application.service.updateApplication(userId, id, changes)`. The service looks the document up by **both** `_id` and `user`, so another user's id gives 404. It then applies the changes, sets `appliedDate` if the application has left Wishlist, and saves. Any error along the way is handled by `errorHandler`.
+`app.js` (`cors`, `express.json`, mounted at `/api`) → `routes/index.js` (`/applications`) → `application.routes.js` → `requireAuth` (JWT → `req.user`) → `validateBody(updateApplicationSchema)` → `application.controller.update` → `application.service.updateApplication(userId, id, changes)`. The service looks the document up by **both** `_id` and `user`, so another user's id gives 404. It then applies the changes, sets `appliedDate` if the application has left Wishlist, and saves. Any error along the way is handled by `errorHandler`.
 
 ### Frontend: feature-based structure
 
@@ -182,8 +181,8 @@ Code is grouped by **feature** (`auth`, `applications`) rather than by file type
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo-url> applytrack
-cd applytrack
+git clone https://github.com/mehulm30/Frigga-software-dev-assign.git
+cd Frigga-software-dev-assign
 npm run install:all       # installs root, backend and frontend dependencies
 ```
 
@@ -240,21 +239,6 @@ In development, Vite proxies `/api` to the backend, so the frontend needs no con
 | `npm run build` | Builds the frontend into `frontend/dist` |
 | `npm start` | Starts the API in production mode |
 
-## Deployment
-
-The frontend and the backend are deployed separately:
-
-| Part | Host | Config file |
-| ---- | ---- | ----------- |
-| React frontend (static files) | Netlify | [`netlify.toml`](netlify.toml): builds `frontend/`, publishes `frontend/dist`, routes every path to `index.html` |
-| Express API | Render (free web service) | [`render.yaml`](render.yaml): runs `backend/`, health check `/api/health` |
-| Database | MongoDB Atlas | Network Access must allow `0.0.0.0/0`, because Render's IPs change |
-
-1. **Backend (Render):** create a **New → Blueprint** from this repo, then enter `MONGO_URI` and `CLIENT_ORIGIN` (your Netlify URL). Check that `https://<render-app>.onrender.com/api/health` returns `{"status":"ok","db":true}`.
-2. **Frontend (Netlify):** import the repo (it reads `netlify.toml`), set the environment variable `VITE_API_URL=https://<render-app>.onrender.com`, then **Clear cache and deploy**. Vite builds the value into the bundle, so a rebuild is required.
-
-Render's free tier sleeps after 15 minutes without traffic, so the first request can take 30–50 seconds.
-
 ## Testing
 
 ```bash
@@ -304,15 +288,21 @@ Every error response has the same shape:
 
 ## AI development experience: Code0
 
-> _To be completed after using the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) on this project._
+I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) with the OpenRouter provider (free model) and approval mode on, so it could not change code until I approved its plan.
+
+**Setup issue first:** my first session failed because the AI provider was set to GitHub Copilot CLI, which wasn't installed (`copilot --version` returned exit 127), and Code0 offered to install it. Instead I switched the provider to OpenRouter and started a new session, so the old Copilot context was dropped. The free tier allows 50 requests a day, and these three tasks used most of them, because one turn that runs tools uses several requests.
+
+Screenshots of each session:
+[setup error](docs/code0/setup-copilot-error.png) ·
+[task 1](docs/code0/task1-bug-hunter.png) ·
+task 2 ([1](docs/code0/task2-security-1.png), [2](docs/code0/task2-security-2.png), [3](docs/code0/task2-security-3.png), [4](docs/code0/task2-security-4.png)) ·
+task 3 ([1](docs/code0/task3-trace-1.png), [2](docs/code0/task3-trace-2.png))
 
 | # | Task | What I asked Code0 | How it helped | What I verified myself | Outcome |
 | - | ---- | ------------------ | ------------- | ---------------------- | ------- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+| 1 | Bug hunt: inconsistent `appliedDate` (Bug Hunter agent) | When an application becomes "applied" without a date, `application.service.js` sets `appliedDate` with `new Date()`, but form dates are stored as midnight UTC. Find the inconsistency and fix it using `startOfUtcDay`. | Found both places, in `createApplication` and `updateApplication`, and noticed `startOfUtcDay` was already imported, so the fix was two lines and needed no new import. | Read the diff and `utils/helpers.js`, and ran the 29 backend tests; all pass. Its explanation said `new Date()` gives "local time"; to be precise, it is the current UTC instant, including the time of day. The fix is still correct, because the stored date now has no time part, like dates from the form. | Applied (`backend/src/services/application.service.js`) |
+| 2 | Security review (Security Reviewer agent) | Review `backend/src` for authentication and input-validation issues; give the file, the risk and a fix for each. | Returned 8 findings ranked by severity, each with file, line and example code. Two were useful: no rate limiting on login and register (already listed under Known limitations), and no minimum-strength check on `JWT_SECRET`. | Checked each finding against the code. **3 were false positives:** (1) "Critical: password leaked in responses": the field is `select: false`, the model's `toJSON` removes it, a test asserts it, and the stored value is a bcrypt hash, not plain text. (2) "notes XSS": React escapes text and the app never uses `dangerouslySetInnerHTML`. (3) "CORS origins not validated": `cors` matches exact strings, so a malformed entry matches nothing. Two were debatable: forcing character-class password rules goes against NIST SP 800-63B, and bcrypt cost 10 is a common default. | Reviewed, findings triaged; no code changed. Lesson: severity labels need checking, because the top "Critical" finding was wrong. |
+| 3 | Request trace (Code-Zero agent) | Trace what happens when the frontend sends `PATCH /api/applications/:id`: list each file and function in `backend/src` it passes through, in order. | Gave a table of the 8 files involved, each with its function and line number, and a one-line summary of the data flow. It was a quick way to check that my layering (route → middleware → controller → service → model) holds up. | Checked each line number against the code. The function line numbers were right, but: (1) it cited the route at `application.routes.js:22`, which is the `/stats` route; PATCH is at line 27. (2) It skipped the entry path, `app.js` (`cors`, `express.json`, mount at `/api`) and `routes/index.js` (mount at `/applications`). (3) Its summary left out `requireAuth`, which runs first through `router.use`. (4) It didn't mention `errorHandler`, which handles validation and 404 errors. | Used as a starting point. I corrected it in the [PATCH walkthrough](#architecture) above. |
 
 ## Bugs found and fixed
 
@@ -343,5 +333,4 @@ Every error response has the same shape:
 | `Could not connect to any servers in your MongoDB Atlas cluster`, or `SSL alert number 80` | Your IP isn't allowed in Atlas. Go to **Network Access → Add IP Address**, add your current IP (or `0.0.0.0/0` for development), then restart. Home IPs change often. |
 | `querySrv ECONNREFUSED` | Add `DNS_SERVERS=8.8.8.8,1.1.1.1` to `backend/.env`. |
 | `bad auth : authentication failed` | Check the database username and password in `MONGO_URI`. Special characters such as `@` must be URL-encoded. |
-| "Couldn't reach the ApplyTrack API" on the deployed site | `VITE_API_URL` is missing on Netlify, or the site wasn't rebuilt after setting it, or the Render service isn't running. See [Deployment](#deployment). |
 | "Cannot reach the server" in the app | The backend isn't running, or it stopped on a startup error. Check the `[backend]` lines in the terminal. |

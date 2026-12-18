@@ -1,6 +1,6 @@
 /**
  * Where the API lives. Empty in development (Vite proxies /api to localhost:5000).
- * In production it is the backend's base URL, e.g. https://applytrack-api.onrender.com.
+ * If the frontend is hosted separately, set it to the backend's base URL, e.g. https://api.example.com.
  * Trailing slashes and a trailing "/api" are removed so common typos still work.
  */
 const BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
@@ -69,7 +69,7 @@ export async function http(path, { method = 'GET', body, query } = {}) {
       `Couldn't reach the ApplyTrack API (HTTP ${res.status}). ` +
         (BASE_URL
           ? `Check that the backend at ${BASE_URL} is running.`
-          : 'VITE_API_URL is not set for this deployment.'),
+          : 'Check that the backend is running (npm run dev).'),
     );
   }
 
