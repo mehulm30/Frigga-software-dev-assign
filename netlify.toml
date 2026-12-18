@@ -1,0 +1,17 @@
+# Netlify deploys only the React frontend (static files).
+# The Express API must be hosted separately (e.g. Render) - see README "Deployment".
+
+[build]
+  base = "frontend"          # the React app lives in this folder
+  command = "npm run build"  # vite build
+  publish = "dist"           # relative to base -> frontend/dist
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Single-page app: let React Router handle every path (/login, /register, ...)
+# instead of Netlify returning 404 for URLs that have no matching file.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
