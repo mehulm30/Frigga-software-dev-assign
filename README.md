@@ -20,6 +20,7 @@
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
+- [Deployment](#deployment)
 - [Testing](#testing)
 - [API reference](#api-reference)
 - [AI development experience: Code0](#ai-development-experience-code0)
@@ -201,7 +202,7 @@ Edit `backend/.env`:
 | `JWT_SECRET` | yes | Long random string used to sign tokens |
 | `JWT_EXPIRES_IN` | no | Token lifetime (default `7d`) |
 | `PORT` | no | API port (default `5000`) |
-| `CLIENT_ORIGIN` | no | Frontend URL allowed by CORS (default `http://localhost:5173`) |
+| `CLIENT_ORIGIN` | no | Frontend URL(s) allowed by CORS, comma-separated (default `http://localhost:5173`) |
 | `DNS_SERVERS` | no | e.g. `8.8.8.8,1.1.1.1`. Only needed if you see `querySrv ECONNREFUSED` (see [Troubleshooting](#troubleshooting)) |
 
 To generate a secret:
@@ -238,6 +239,21 @@ In development, Vite proxies `/api` to the backend, so the frontend needs no con
 | `npm test` | Runs the API test suite |
 | `npm run build` | Builds the frontend into `frontend/dist` |
 | `npm start` | Starts the API in production mode |
+
+## Deployment
+
+The frontend and the backend are deployed separately:
+
+| Part | Host | Config file |
+| ---- | ---- | ----------- |
+| React frontend (static files) | Netlify | [`netlify.toml`](netlify.toml): builds `frontend/`, publishes `frontend/dist`, routes every path to `index.html` |
+| Express API | Render (free web service) | [`render.yaml`](render.yaml): runs `backend/`, health check `/api/health` |
+| Database | MongoDB Atlas | Network Access must allow `0.0.0.0/0`, because Render's IPs change |
+
+1. **Backend (Render):** create a **New → Blueprint** from this repo, then enter `MONGO_URI` and `CLIENT_ORIGIN` (your Netlify URL). Check that `https://<render-app>.onrender.com/api/health` returns `{"status":"ok","db":true}`.
+2. **Frontend (Netlify):** import the repo (it reads `netlify.toml`), set the environment variable `VITE_API_URL=https://<render-app>.onrender.com`, then **Clear cache and deploy**. Vite builds the value into the bundle, so a rebuild is required.
+
+Render's free tier sleeps after 15 minutes without traffic, so the first request can take 30–50 seconds.
 
 ## Testing
 
@@ -327,4 +343,5 @@ Every error response has the same shape:
 | `Could not connect to any servers in your MongoDB Atlas cluster`, or `SSL alert number 80` | Your IP isn't allowed in Atlas. Go to **Network Access → Add IP Address**, add your current IP (or `0.0.0.0/0` for development), then restart. Home IPs change often. |
 | `querySrv ECONNREFUSED` | Add `DNS_SERVERS=8.8.8.8,1.1.1.1` to `backend/.env`. |
 | `bad auth : authentication failed` | Check the database username and password in `MONGO_URI`. Special characters such as `@` must be URL-encoded. |
+| "Couldn't reach the ApplyTrack API" on the deployed site | `VITE_API_URL` is missing on Netlify, or the site wasn't rebuilt after setting it, or the Render service isn't running. See [Deployment](#deployment). |
 | "Cannot reach the server" in the app | The backend isn't running, or it stopped on a startup error. Check the `[backend]` lines in the terminal. |

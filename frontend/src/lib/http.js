@@ -1,4 +1,9 @@
-const BASE_URL = import.meta.env.VITE_API_URL || '';
+/**
+ * Where the API lives. Empty in development (Vite proxies /api to localhost:5000).
+ * In production it is the backend's base URL, e.g. https://applytrack-api.onrender.com.
+ * Trailing slashes and a trailing "/api" are removed so common typos still work.
+ */
+const BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
 const TOKEN_KEY = 'applytrack_token';
 
 export const tokenStore = {
@@ -55,6 +60,18 @@ export async function http(path, { method = 'GET', body, query } = {}) {
   if (res.status === 204) return null;
 
   const data = await res.json().catch(() => null);
+
+  // Every response from our API is JSON. HTML or an empty body means the request
+  // reached something else (e.g. the static host), so the API URL is misconfigured.
+  if (!res.ok && !data?.error) {
+    throw new ApiError(
+      res.status,
+      `Couldn't reach the ApplyTrack API (HTTP ${res.status}). ` +
+        (BASE_URL
+          ? `Check that the backend at ${BASE_URL} is running.`
+          : 'VITE_API_URL is not set for this deployment.'),
+    );
+  }
 
   if (!res.ok) {
     if (res.status === 401 && token) {

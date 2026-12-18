@@ -25,8 +25,16 @@ export const config = {
   get jwtExpiresIn() {
     return process.env.JWT_EXPIRES_IN || '7d';
   },
-  get clientOrigin() {
-    return process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  /**
+   * Frontend URL(s) allowed by CORS. Comma-separated, so one backend can serve
+   * both local development and the deployed site:
+   *   CLIENT_ORIGIN=http://localhost:5173,https://applytrack.netlify.app
+   */
+  get clientOrigins() {
+    return (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
   },
   get isTest() {
     return process.env.NODE_ENV === 'test';
